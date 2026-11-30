@@ -1,0 +1,36 @@
+name: 实验分数上传
+
+on:
+  workflow_dispatch:
+    inputs:
+      originId:
+        description: 上传批次号
+        required: true
+      score:
+        description: 分数（0-100）
+        required: true
+      title:
+        description: 实验名称
+        required: false
+        default: 空地一体协同智能载具虚拟仿真实验
+
+run-name: 分数上传-${{ inputs.originId }}
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: 回传实验数据到实验空间
+        env:
+          ILAB_APPID: ${{ secrets.ILAB_APPID }}
+          ILAB_SECRET: ${{ secrets.ILAB_SECRET }}
+          ILAB_ACCESS_TOKEN: ${{ secrets.ILAB_ACCESS_TOKEN }}
+          ILAB_USERNAME: ${{ secrets.ILAB_USERNAME }}
+          INPUT_ORIGIN_ID: ${{ inputs.originId }}
+          INPUT_SCORE: ${{ inputs.score }}
+          INPUT_TITLE: ${{ inputs.title }}
+        run: node .github/scripts/score.js
