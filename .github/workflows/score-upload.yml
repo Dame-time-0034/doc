@@ -23,6 +23,8 @@ run-name: 数据回传-${{ inputs.originId }}
 jobs:
   upload:
     runs-on: ubuntu-latest
+    env:
+      NODE_OPTIONS: --dns-result-order=ipv4first
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
