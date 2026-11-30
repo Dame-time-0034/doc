@@ -62,6 +62,22 @@ function request(method, path, body) {
   });
 }
 
+// 网络异常或超时时重试，平台偶发响应慢
+async function requestWithRetry(method, path, body, attempts) {
+  const total = attempts || 3;
+  let lastErr;
+  for (let i = 1; i <= total; i += 1) {
+    try {
+      return await request(method, path, body);
+    } catch (e) {
+      lastErr = e;
+      console.log('第 ' + i + ' 次请求失败：' + e.message);
+      if (i < total) await new Promise(function (r) { setTimeout(r, i * 3000); });
+    }
+  }
+  throw lastErr;
+}
+
 function buildData(username, originId) {
   const now = Date.now();
   const start = now - 600000;
@@ -106,13 +122,13 @@ async function main() {
   const tokenPath =
     '/open/api/v2/token?ticket=' + encodeURIComponent(TICKET) +
     '&appid=' + APPID + '&signature=' + signature;
-  const tokenResp = await request('GET', tokenPath);
+  const tokenResp = await requestWithRetry('GET', tokenPath);
   const tokenData = tokenResp.data;
   console.log('token 返回：code=' + tokenData.code + ' un=' + (tokenData.un || ''));
   if (tokenData.code !== 0) throw new Error('换 token 失败：' + (tokenData.msg || tokenData.code));
 
   const data = buildData(tokenData.un || '', ORIGIN_ID);
-  const result = await request(
+  const result = await requestWithRetry(
     'POST',
     '/open/api/v2/data_upload?access_token=' + encodeURIComponent(tokenData.access_token),
     JSON.stringify(data)
