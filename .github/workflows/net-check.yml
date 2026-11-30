@@ -1,0 +1,12 @@
+name: net-check
+on:
+  workflow_dispatch:
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "--- dns ---"
+          getent hosts www.ilab-x.com || echo dns_fail
+          echo "--- curl ---"
+          curl -s -o /dev/null -w "%{http_code} %{time_total}\n" --max-time 20 https://www.ilab-x.com/ || echo curl_fail
