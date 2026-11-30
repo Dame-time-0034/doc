@@ -29,6 +29,10 @@ function grade(score) {
   return '不及格';
 }
 
+// GitHub runner 访问国内平台偶发连接卡住：
+// Node 20 全局 agent 默认 5 秒超时，会覆盖下面的 30 秒设置，所以这里单独建 agent
+const AGENT = new https.Agent({ keepAlive: false });
+
 // 强制走 IPv4，避免海外 runner 解析到 IPv6 后连不上
 function request(method, path, body) {
   return new Promise((resolve, reject) => {
@@ -38,6 +42,7 @@ function request(method, path, body) {
         path: path,
         method: method,
         family: 4,
+        agent: AGENT,
         headers: body
           ? { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) }
           : {}
@@ -65,17 +70,15 @@ function request(method, path, body) {
 // 网络异常或超时时重试，平台偶发响应慢
 async function requestWithRetry(method, path, body, attempts) {
   const total = attempts || 3;
-  let lastErr;
   for (let i = 1; i <= total; i += 1) {
     try {
       return await request(method, path, body);
     } catch (e) {
-      lastErr = e;
       console.log('第 ' + i + ' 次请求失败：' + e.message);
-      if (i < total) await new Promise(function (r) { setTimeout(r, i * 3000); });
+      if (i < total) await new Promise(function (r) { setTimeout(r, i * 5000); });
     }
   }
-  throw lastErr;
+  throw new Error('连接实验平台失败（网络不通或超时），请稍后重试');
 }
 
 function buildData(username, originId) {
