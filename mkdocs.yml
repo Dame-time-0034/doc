@@ -46,6 +46,12 @@ plugins:
 
 extra:
   generator: false
+  # 全局变量：在任意页面中用 {{ 变量名 }} 引用，由 hooks.py 统一替换，
+  # 避免同一个链接/文案在多处重复维护。
+  variables:
+    wx_gzh_url: 'https://mp.weixin.qq.com/s/Fxfh98b-UEpJhbINDjroJQ'
+    # 实验数据上传服务的接口地址，部署后改成实际地址
+    score_api: 'http://127.0.0.1:5000'
 
 hooks:
   - hooks.py
@@ -72,6 +78,7 @@ nav:
   - 参考目录: 'ref.md'
   - 生态系统: 'ecology.md'
   - 贡献指南: 'contribution.md'
+  - 空地一体实验数据上传: 'score.md'
 
 # - mdx_math 用于行内公式显示
 markdown_extensions:
