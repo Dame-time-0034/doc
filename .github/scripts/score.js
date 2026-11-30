@@ -30,12 +30,22 @@ function grade(score) {
 }
 
 // GitHub runner 访问国内平台偶发连接卡住：
-// Node 20 全局 agent 默认 5 秒超时，会覆盖下面的 30 秒设置，所以这里单独建 agent
+// Node 20 全局 agent 默认 5 秒超时，会覆盖下面的超时设置，所以这里单独建 agent
 const AGENT = new https.Agent({ keepAlive: false });
+const ATTEMPT_TIMEOUT = 20000;
 
 // 强制走 IPv4，避免海外 runner 解析到 IPv6 后连不上
+// 用独立的计时器兜底：DNS 解析阶段卡住时 socket 超时不会触发
 function request(method, path, body) {
   return new Promise((resolve, reject) => {
+    let settled = false;
+    let timer = null;
+    const done = (fn, value) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      fn(value);
+    };
     const req = https.request(
       {
         host: HOST,
@@ -53,15 +63,18 @@ function request(method, path, body) {
         res.on('end', () => {
           const text = Buffer.concat(chunks).toString('utf8');
           try {
-            resolve({ status: res.statusCode, data: JSON.parse(text) });
+            done(resolve, { status: res.statusCode, data: JSON.parse(text) });
           } catch (e) {
-            reject(new Error('平台返回非 JSON：' + text.slice(0, 200)));
+            done(reject, new Error('平台返回非 JSON：' + text.slice(0, 200)));
           }
         });
       }
     );
-    req.setTimeout(30000, () => req.destroy(new Error('请求平台超时')));
-    req.on('error', (e) => reject(new Error('连接平台失败：' + e.message)));
+    timer = setTimeout(() => {
+      req.destroy();
+      done(reject, new Error('请求平台超时（' + ATTEMPT_TIMEOUT / 1000 + ' 秒）'));
+    }, ATTEMPT_TIMEOUT);
+    req.on('error', (e) => done(reject, new Error('连接平台失败：' + e.message)));
     if (body) req.write(body);
     req.end();
   });
@@ -75,7 +88,7 @@ async function requestWithRetry(method, path, body, attempts) {
       return await request(method, path, body);
     } catch (e) {
       console.log('第 ' + i + ' 次请求失败：' + e.message);
-      if (i < total) await new Promise(function (r) { setTimeout(r, i * 5000); });
+      if (i < total) await new Promise(function (r) { setTimeout(r, 2000); });
     }
   }
   throw new Error('连接实验平台失败（网络不通或超时），请稍后重试');
