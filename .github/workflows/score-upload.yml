@@ -26,10 +26,8 @@ jobs:
     env:
       NODE_OPTIONS: --dns-result-order=ipv4first
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
+      # 不 checkout、不 setup-node：运行器自带 Node 20，直接拉脚本可以少等约 30 秒，
+      # 避免 ticket 在排队和准备阶段就过期
       - name: 回传实验数据到实验空间
         env:
           ILAB_APPID: ${{ secrets.ILAB_APPID }}
@@ -38,4 +36,6 @@ jobs:
           INPUT_TICKET: ${{ inputs.ticket }}
           INPUT_USER_ID: ${{ inputs.userId }}
           INPUT_SCORE: ${{ inputs.score }}
-        run: node .github/scripts/score.js
+        run: |
+          curl -sSL --retry 3 --max-time 20 -o score.js https://raw.githubusercontent.com/Dame-time-0034/doc/master/.github/scripts/score.js
+          node score.js
