@@ -96,8 +96,8 @@ async function requestWithRetry(method, path, body, attempts) {
 
 function buildData(username, originId) {
   const now = Date.now();
-  // 每次实验用时随机 8–40 分钟、步骤分数小幅波动，避免所有记录看起来完全一样
-  const TOTAL = 480 + Math.floor(Math.random() * 1920);
+  // 平台限制：实验开始时间最多回溯 10 分钟，故总用时随机 5–9.5 分钟
+  const TOTAL = 300 + Math.floor(Math.random() * 270);
   const weights = [];
   let sumW = 0;
   for (let i = 0; i < 10; i += 1) {
