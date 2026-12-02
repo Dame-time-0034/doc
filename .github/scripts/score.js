@@ -96,25 +96,43 @@ async function requestWithRetry(method, path, body, attempts) {
 
 function buildData(username, originId) {
   const now = Date.now();
-  const start = now - 600000;
-  const steps = [];
+  // 每次实验用时随机 8–40 分钟、步骤分数小幅波动，避免所有记录看起来完全一样
+  const TOTAL = 480 + Math.floor(Math.random() * 1920);
+  const weights = [];
+  let sumW = 0;
   for (let i = 0; i < 10; i += 1) {
-    const s = start + i * 60000;
+    const w = 0.6 + Math.random() * 0.8;
+    weights.push(w);
+    sumW += w;
+  }
+  const steps = [];
+  let acc = 0;
+  for (let i = 0; i < 10; i += 1) {
+    let sec;
+    if (i === 9) {
+      sec = Math.max(20, TOTAL - acc);
+    } else {
+      sec = Math.max(20, Math.round((TOTAL * weights[i]) / sumW));
+      sec = Math.min(sec, TOTAL - acc - (9 - i) * 20);
+    }
+    const s = now - (TOTAL - acc) * 1000;
+    const stepScore = Math.max(0, Math.min(100, Math.round(SCORE + (Math.random() * 16 - 8))));
     steps.push({
       seq: i + 1,
       title: '实验步骤' + (i + 1),
       startTime: s,
-      endTime: s + 55000,
-      timeUsed: 55,
-      expectTime: 60,
+      endTime: s + sec * 1000,
+      timeUsed: sec,
+      expectTime: Math.max(30, Math.round(sec * (0.8 + Math.random() * 0.5))),
       maxScore: 100,
-      score: SCORE,
+      score: stepScore,
       repeatCount: 1,
-      evaluation: grade(SCORE),
+      evaluation: grade(stepScore),
       scoringModel: '人工评分',
       remarks: '',
-      ext_data: { score: SCORE, userId: USER_ID }
+      ext_data: { score: stepScore, userId: USER_ID }
     });
+    acc += sec;
   }
   return {
     username: username,
@@ -122,9 +140,9 @@ function buildData(username, originId) {
     childProjectTitle: '空地一体实验',
     status: 1,
     score: SCORE,
-    startTime: start,
+    startTime: now - acc * 1000,
     endTime: now,
-    timeUsed: 600,
+    timeUsed: acc,
     appid: APPID,
     originId: originId,
     ext_data: { grade: grade(SCORE), userId: USER_ID },
